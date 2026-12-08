@@ -21,20 +21,20 @@ const spaceMono = Space_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'ParkSight Lab — Auto-ROI Parking Slot Classifier',
+  title: 'ParkSight Lab — Pure PCD Parking Slot Classifier',
   description:
-    'Automatic high-angle CCTV ROI segmentation and binary parking slot occupancy classifier workbench.',
+    'Classical Digital Image Processing (796-feature OpenCV + scikit-image) and RBF SVM parking slot occupancy classification workbench.',
   openGraph: {
-    title: 'ParkSight Lab — Auto-ROI Parking Slot Classifier',
+    title: 'ParkSight Lab — Pure PCD Parking Slot Classifier',
     description:
-      'Automatic high-angle CCTV ROI segmentation and binary parking slot occupancy classifier workbench.',
+      'Classical Digital Image Processing (796-feature OpenCV + scikit-image) and RBF SVM parking slot occupancy classification workbench.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'ParkSight Lab — Auto-ROI Parking Slot Classifier',
+    title: 'ParkSight Lab — Pure PCD Parking Slot Classifier',
     description:
-      'Automatic high-angle CCTV ROI segmentation and binary parking slot occupancy classifier workbench.',
+      'Classical Digital Image Processing (796-feature OpenCV + scikit-image) and RBF SVM parking slot occupancy classification workbench.',
   },
 };
 
