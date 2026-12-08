@@ -5,3 +5,27 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# AI & Agent files
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.agent/
+.claude/
+.aistudio/
+.scratch/
+.playwright-mcp/
+docs/
+GLOSSARY.md
+
+# Build & TypeScript cache
+*.tsbuildinfo
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Example dataset
+Data/

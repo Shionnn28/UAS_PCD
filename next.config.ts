@@ -27,10 +27,25 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   transpilePackages: ['motion'],
   webpack: (config, { dev }) => {
-    if (dev && process.env.DISABLE_HMR === 'true') {
-      config.watchOptions = {
-        ignored: /.*/,
-      };
+    if (dev) {
+      if (process.env.DISABLE_HMR === 'true') {
+        config.watchOptions = {
+          ignored: /.*/,
+        };
+      } else {
+        config.watchOptions = {
+          ...config.watchOptions,
+          ignored: [
+            '**/.git/**',
+            '**/.next/**',
+            '**/node_modules/**',
+            '**/.playwright-mcp/**',
+            '**/.scratch/**',
+            '**/backend/**',
+            '**/Data/**',
+          ],
+        };
+      }
     }
     return config;
   },
