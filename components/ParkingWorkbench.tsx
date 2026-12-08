@@ -694,7 +694,20 @@ export function ParkingWorkbench() {
                               fontWeight="700"
                               fontFamily="monospace"
                             >
-                              {isMismatch ? `! ${slot.id}` : slot.id}
+                              {!slot.contour || slot.contour.length < 3 ? (
+                                <>
+                                  <tspan x={cx} dy="-0.55em">
+                                    {slot.id}
+                                  </tspan>
+                                  <tspan x={cx} dy="1.2em" fontSize={Math.max(10, naturalSize.w / 110)}>
+                                    {slot.conf}
+                                  </tspan>
+                                </>
+                              ) : isMismatch ? (
+                                `! ${slot.id}`
+                              ) : (
+                                slot.id
+                              )}
                             </text>
                           </g>
                         );
