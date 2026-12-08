@@ -1,0 +1,608 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ParkSight Lab — Auto-ROI Parking Slot Classifier</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="dc33f5a7192c10c3===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'slot-vacant': '#15803D',
+        'on-slot-vacant': '#FFFFFF',
+        'slot-vacant-container': '#DCFCE7',
+        'on-slot-vacant-container': '#14532D',
+        'slot-slight': '#EAB308',
+        'on-slot-slight': '#1B1C1A',
+        'slot-slight-container': '#FEF9C3',
+        'on-slot-slight-container': '#713F12',
+        'slot-mostly': '#C2410C',
+        'on-slot-mostly': '#FFFFFF',
+        'slot-mostly-container': '#FFEDD5',
+        'on-slot-mostly-container': '#7C2D12',
+        'slot-occupied': '#DC2626',
+        'on-slot-occupied': '#FFFFFF',
+        'slot-occupied-container': '#FEE2E2',
+        'on-slot-occupied-container': '#7F1D1D',
+        'light-primary': '#00288E',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1E40AF',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#A73A00',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FD651E',
+        'light-on-secondary-container': '#571A00',
+        'light-tertiary': '#611E00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#872D00',
+        'light-on-tertiary-container': '#FFA583',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FBF9F6',
+        'light-on-background': '#1B1C1A',
+        'light-surface': '#FBF9F6',
+        'light-surface-dim': '#DBDAD7',
+        'light-surface-bright': '#FBF9F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F3F0',
+        'light-surface-container': '#EFEEEB',
+        'light-surface-container-high': '#EAE8E5',
+        'light-surface-container-highest': '#E4E2DF',
+        'light-on-surface': '#1B1C1A',
+        'light-surface-variant': '#E1E1F2',
+        'light-on-surface-variant': '#444653',
+        'light-outline': '#757684',
+        'light-outline-variant': '#C4C5D5',
+        'light-inverse-surface': '#30312F',
+        'light-inverse-on-surface': '#F2F0ED',
+        'light-inverse-primary': '#B8C4FF',
+        'dark-primary': '#B8C4FF',
+        'dark-on-primary': '#002584',
+        'dark-primary-container': '#1E40AF',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#FFB599',
+        'dark-on-secondary': '#5A1C00',
+        'dark-secondary-container': '#F66018',
+        'dark-on-secondary-container': '#320C00',
+        'dark-tertiary': '#FFB59A',
+        'dark-on-tertiary': '#5A1B00',
+        'dark-tertiary-container': '#872D00',
+        'dark-on-tertiary-container': '#FFA583',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#131412',
+        'dark-on-background': '#E4E2DF',
+        'dark-surface': '#131412',
+        'dark-surface-dim': '#131412',
+        'dark-surface-bright': '#393938',
+        'dark-surface-container-lowest': '#0E0E0D',
+        'dark-surface-container-low': '#1B1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#2A2A28',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E4E2DF',
+        'dark-surface-variant': '#444653',
+        'dark-on-surface-variant': '#C4C5D5',
+        'dark-outline': '#8E909F',
+        'dark-outline-variant': '#444653',
+        'dark-inverse-surface': '#E4E2DF',
+        'dark-inverse-on-surface': '#30312F',
+        'dark-inverse-primary': '#3755C3',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Geist"', 'sans-serif'],
+        'body': ['"Geist"', 'sans-serif'],
+        'label': ['"Geist"', 'sans-serif'],
+        'mono': ['"Space Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Space+Grotesk:wght@600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    .roi-poly {
+      transition: fill-opacity 120ms ease-out, stroke-width 120ms ease-out;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Top Workbench Header -->
+    <header class="bg-light-surface-container-lowest border-b border-light-outline-variant sticky top-0 z-20">
+      <div class="max-w-7xl mx-auto px-page-margin py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <div class="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">local_parking</span>
+          </div>
+          <div class="flex flex-col">
+            <div class="flex items-center gap-gutter-sm">
+              <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">ParkSight Lab</h1>
+              <span data-component-id="badge-model" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant font-mono text-mono-sm">
+                <span class="w-2 h-2 rounded-full bg-slot-vacant" aria-hidden="true"></span>
+                <span data-design-text-token="mono-sm">pcd-klasifikasi-slot-parkir</span>
+              </span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+              Automatic high-angle CCTV ROI segmentation &amp; binary slot occupancy classifier
+            </p>
+          </div>
+        </div>
+
+        <nav class="flex items-center gap-gutter-xs bg-light-surface-container p-gutter-xs rounded" aria-label="Primary navigation">
+          <a href="../parksight-workbench/ParkSightWorkbench.html" class="px-gutter-md py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change">
+            <span data-design-text-token="label-sm">Workbench</span>
+          </a>
+          <a href="../model-evaluation/ModelEvaluation.html" class="px-gutter-md py-1.5 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change">
+            <span data-design-text-token="label-sm">Model Evaluation</span>
+          </a>
+        </nav>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <!-- Active Input File Chip -->
+          <span data-component-id="chip-input" data-component-type="chip" data-component-variant="input" class="inline-flex items-center gap-gutter-sm px-gutter-sm py-1 rounded-full bg-light-surface-container text-light-on-surface border border-light-outline-variant font-mono text-mono-sm">
+            <span class="material-symbols-outlined text-body-md text-light-primary" aria-hidden="true">videocam</span>
+            <span id="active-filename" data-design-text-token="mono-sm">cam_07_daylight.jpg</span>
+          </span>
+
+          <input id="cctv-upload-input" type="file" accept="image/*" class="hidden">
+          <!-- COMPONENT: button-with-icon -->
+          <button id="upload-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg transition-colors duration-state-change hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">upload_file</span>
+            <span data-design-text-token="label-lg">Upload CCTV Image</span>
+          </button>
+
+          <!-- COMPONENT: button-primary -->
+          <button id="rerun-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg transition-colors duration-state-change hover:bg-light-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">auto_awesome_mosaic</span>
+            <span data-design-text-token="label-lg">Run Auto-ROI</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Split Stage + Inspector -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-page-margin py-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+      <!-- Left Stage: Full-Frame Composite Viewer (8 cols) -->
+      <section class="lg:col-span-8 flex flex-col gap-gutter-md" aria-label="Parking lot detection stage">
+
+        <!-- Stage Controls Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm bg-light-surface-container-lowest border border-light-outline-variant rounded-md px-gutter-md py-gutter-sm">
+          <!-- View Mode Segmented Control -->
+          <div class="inline-flex items-center gap-gutter-xs bg-light-surface-container p-gutter-xs rounded" role="group" aria-label="Visualization mode">
+            <button type="button" data-view-mode="composite" class="view-mode-btn px-gutter-md py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change">
+              <span data-design-text-token="label-sm">Binary Composite</span>
+            </button>
+            <button type="button" data-view-mode="roi" class="view-mode-btn px-gutter-md py-1.5 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change">
+              <span data-design-text-token="label-sm">Auto-ROI Boxes</span>
+            </button>
+            <button type="button" data-view-mode="original" class="view-mode-btn px-gutter-md py-1.5 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change">
+              <span data-design-text-token="label-sm">Original CCTV</span>
+            </button>
+          </div>
+
+          <!-- Binary Color Legend -->
+          <div class="flex flex-wrap items-center gap-gutter-md">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-slot-vacant" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Vacant (0)</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-slot-occupied" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Occupied (1)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Composited Parking Lot Image Canvas -->
+        <article data-component-id="card-stage" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-sm shadow-sm">
+          <div class="relative w-full aspect-video rounded overflow-hidden bg-light-surface-container">
+            <img id="stage-image" src="https://lh3.googleusercontent.com/aida/ALJJyrAjWB_HBef1CUA9UXozrA3nZ99wMNje0IChCgN54fX5KlSFQDM6WXtkvnEvRxtMs5eh9c_-cR6nIErDUBRsvXPLVQ4M-B9lEYH4iVr4LGnt8lMw8AhjUR49xEtZTIa9ajBTluRarsY9qUU7X1M8J9omZNzAxNtFLf5KepIsahXQ84i1uzdGo0L2lZ85yU7oFbHx6uyW_hKmpR-pYzKn0fZbFaGpyajsiIWcLq6nAs10-5w7B7VT0Ili3AANUc2DFQ" alt="High-angle CCTV view of outdoor parking lot with automatic ROI slot classification" class="w-full h-full object-cover block" data-stitch-original-src="e17f4cfa3ffce6d9===../../images/cctv_parking_lot_main.jpg">
+            <!-- SVG Automatic ROI + 4-Tier Classification Overlay -->
+            <svg id="roi-overlay-svg" viewBox="0 0 1000 562.5" preserveAspectRatio="none" class="absolute inset-0 w-full h-full" aria-label="Detected parking slot overlays"></svg>
+
+            <!-- Active Slot Floating Readout -->
+            <div id="stage-hover-pill" class="hidden absolute bottom-gutter-md left-gutter-md bg-light-inverse-surface text-light-inverse-on-surface px-gutter-md py-gutter-sm rounded shadow-md pointer-events-none flex items-center gap-gutter-sm">
+              <span id="hover-slot-id" data-design-text-token="mono-md" class="font-mono text-mono-md font-bold tabular-nums">SLOT B-04</span>
+              <span id="hover-slot-status" data-design-text-token="label-sm" class="font-label text-label-sm">Vacant · 99.5% conf</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Automatic Pipeline Telemetry Strip -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+          <article data-component-id="card-step-1" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md">
+            <div class="flex items-center justify-between mb-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Step 1 · Auto-ROI</span>
+              <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">crop</span>
+            </div>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface tabular-nums">13 Slots Cropped</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Segmented without manual boxes</p>
+          </article>
+
+          <article data-component-id="card-step-2" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md">
+            <div class="flex items-center justify-between mb-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Step 2 · Model Inference</span>
+              <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">memory</span>
+            </div>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface tabular-nums">42 ms / frame</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Mean confidence 96.9%</p>
+          </article>
+
+          <article data-component-id="card-step-3" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md">
+            <div class="flex items-center justify-between mb-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Step 3 · Composite</span>
+              <span class="material-symbols-outlined text-title-md text-slot-vacant" aria-hidden="true">layers</span>
+            </div>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface tabular-nums">3 Open Spaces</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Reassembled binary color map</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Right Inspector: Binary Summary & Cropped ROI Slots (4 cols) -->
+      <aside class="lg:col-span-4 flex flex-col gap-gutter-md" aria-label="Occupancy summary and cropped ROI inspector">
+
+        <!-- Binary Occupancy Breakdown Card -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div>
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Lot Occupancy</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">High-angle CAM-07 · 13 detected ROIs</p>
+            </div>
+            <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-primary tabular-nums">23.1% Free</span>
+          </header>
+
+          <!-- Binary Distribution Bar -->
+          <div class="w-full h-3 rounded-full overflow-hidden flex bg-light-surface-container" aria-label="Binary occupancy distribution bar">
+            <div class="bg-slot-vacant h-full" style="width: 23.1%" title="Vacant (0): 3"></div>
+            <div class="bg-slot-occupied h-full" style="width: 76.9%" title="Occupied (1): 10"></div>
+          </div>
+
+          <!-- Binary Metric Grid -->
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <div class="p-gutter-sm rounded bg-slot-vacant-container text-on-slot-vacant-container flex items-center justify-between">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Vacant (0)</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md font-bold tabular-nums">3</span>
+            </div>
+            <div class="p-gutter-sm rounded bg-slot-occupied-container text-on-slot-occupied-container flex items-center justify-between">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Occupied (1)</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md font-bold tabular-nums">10</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Cropped ROI Slot Inspector -->
+        <article data-component-id="card-inspector" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between">
+            <div>
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Cropped ROI Patches</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Click a cropped slot to locate on canvas</p>
+            </div>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-light-primary text-light-on-primary font-mono text-mono-sm tabular-nums">
+              <span id="visible-slot-count" data-design-text-token="mono-sm">13</span>
+            </span>
+          </header>
+
+          <!-- Filter Chips -->
+          <div class="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="Filter slots by binary occupancy">
+            <button type="button" data-filter="all" data-component-id="chip-filter-active" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="filter-chip inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change">
+              <span data-design-text-token="label-sm">All</span>
+            </button>
+            <button type="button" data-filter="vacant" data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" class="filter-chip inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-sm transition-colors duration-state-change hover:bg-light-surface-container-low">
+              <span class="w-2 h-2 rounded-full bg-slot-vacant" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm">Vacant (0)</span>
+            </button>
+            <button type="button" data-filter="occupied" data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" class="filter-chip inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-sm transition-colors duration-state-change hover:bg-light-surface-container-low">
+              <span class="w-2 h-2 rounded-full bg-slot-occupied" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm">Occupied (1)</span>
+            </button>
+          </div>
+
+          <!-- Scrollable Cropped-ROI Cards Container -->
+          <div id="slot-crops-list" class="flex flex-col gap-gutter-sm max-h-96 overflow-y-auto pr-1"></div>
+        </article>
+      </aside>
+    </main>
+  </div>
+
+  <script data-stitch-original-script="e17f4cfa3ffce6d9===../../images/cctv_parking_lot_main.jpg">
+    (function () {
+      const SLOTS = [
+        { id: 'B-04', status: 'vacant', classVal: 0, label: 'Vacant (0)', conf: '99.5%', x: 448, y: 280, w: 118, h: 146, bgPos: '50% 63%', bgSize: '650%' },
+        { id: 'A-05', status: 'vacant', classVal: 0, label: 'Vacant (0)', conf: '99.1%', x: 616, y: 110, w: 72, h: 86, bgPos: '65% 26%', bgSize: '850%' },
+        { id: 'A-04', status: 'vacant', classVal: 0, label: 'Vacant (0)', conf: '94.2%', x: 542, y: 110, w: 72, h: 86, bgPos: '57% 26%', bgSize: '850%' },
+        { id: 'B-06', status: 'occupied', classVal: 1, label: 'Occupied (1)', conf: '95.8%', x: 700, y: 280, w: 144, h: 146, bgPos: '78% 63%', bgSize: '580%' },
+        { id: 'A-01', status: 'occupied', classVal: 1, label: 'Occupied (1)', conf: '97.8%', x: 304, y: 110, w: 76, h: 86, bgPos: '34% 26%', bgSize: '850%' },
+        { id: 'A-02', status: 'occupied', classVal: 1, label: 'Occupied (1)', conf: '96.2%', x: 384, y: 110, w: 76, h: 86, bgPos: '42% 26%', bgSize: '850%' },
+        { id: 'A-03', status: 'occupied', classVal: 1, label: 'Occupied (1)', conf: '98.9%', x: 464, y: 110, w: 76, h: 86, bgPos: '50% 26%', bgSize: '850%' },
+        { id: 'A-06', status: 'occupied', classVal: 1, label: 'Occupied (1)', conf: '97.5%', x: 690, y: 110, w: 76, h: 86, bgPos: '73% 26%', bgSize: '850%' },
+        { id: 'B-01', status: 'occupied', classVal: 1, label: 'Occupied (1)', conf: '99.3%', x: 68, y: 280, w: 130, h: 146, bgPos: '13% 63%', bgSize: '600%' },
+        { id: 'B-02', status: 'occupied', classVal: 1, label: 'Occupied (1)', conf: '98.1%', x: 204, y: 280, w: 118, h: 146, bgPos: '26% 63%', bgSize: '650%' },
+        { id: 'B-03', status: 'occupied', classVal: 1, label: 'Occupied (1)', conf: '97.6%', x: 328, y: 280, w: 114, h: 146, bgPos: '38% 63%', bgSize: '650%' },
+        { id: 'B-05', status: 'occupied', classVal: 1, label: 'Occupied (1)', conf: '98.7%', x: 572, y: 280, w: 122, h: 146, bgPos: '63% 63%', bgSize: '650%' },
+        { id: 'B-07', status: 'occupied', classVal: 1, label: 'Occupied (1)', conf: '96.8%', x: 848, y: 280, w: 124, h: 146, bgPos: '91% 63%', bgSize: '650%' }
+      ];
+
+      const STATUS_STYLE = {
+        vacant:   { stroke: '#15803D', fill: '#15803D', badgeBg: 'bg-slot-vacant-container', badgeText: 'text-on-slot-vacant-container', dot: 'bg-slot-vacant' },
+        occupied: { stroke: '#DC2626', fill: '#DC2626', badgeBg: 'bg-slot-occupied-container', badgeText: 'text-on-slot-occupied-container', dot: 'bg-slot-occupied' }
+      };
+
+      let viewMode = 'composite';
+      let activeFilter = 'all';
+      let selectedSlotId = null;
+
+      const svgEl = document.getElementById('roi-overlay-svg');
+      const listEl = document.getElementById('slot-crops-list');
+      const countEl = document.getElementById('visible-slot-count');
+      const hoverPill = document.getElementById('stage-hover-pill');
+      const hoverSlotId = document.getElementById('hover-slot-id');
+      const hoverSlotStatus = document.getElementById('hover-slot-status');
+
+      function renderOverlay() {
+        svgEl.innerHTML = '';
+        if (viewMode === 'original') return;
+
+        SLOTS.forEach(slot => {
+          const st = STATUS_STYLE[slot.status];
+          const isSelected = selectedSlotId === slot.id;
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+
+          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          rect.setAttribute('x', slot.x);
+          rect.setAttribute('y', slot.y);
+          rect.setAttribute('width', slot.w);
+          rect.setAttribute('height', slot.h);
+          rect.setAttribute('rx', '4');
+          rect.setAttribute('class', 'roi-poly');
+
+          if (viewMode === 'composite') {
+            rect.setAttribute('fill', st.fill);
+            rect.setAttribute('fill-opacity', isSelected ? '0.45' : '0.28');
+            rect.setAttribute('stroke', st.stroke);
+            rect.setAttribute('stroke-width', isSelected ? '4' : '2.5');
+          } else {
+            // Auto-ROI segmentation boxes mode
+            rect.setAttribute('fill', '#00288E');
+            rect.setAttribute('fill-opacity', isSelected ? '0.22' : '0.08');
+            rect.setAttribute('stroke', '#FFFFFF');
+            rect.setAttribute('stroke-width', isSelected ? '3.5' : '2');
+            rect.setAttribute('stroke-dasharray', '6 4');
+          }
+
+          const labelBg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          labelBg.setAttribute('x', slot.x + 4);
+          labelBg.setAttribute('y', slot.y + 4);
+          labelBg.setAttribute('width', '44');
+          labelBg.setAttribute('height', '18');
+          labelBg.setAttribute('rx', '3');
+          labelBg.setAttribute('fill', viewMode === 'composite' ? st.stroke : '#1B1C1A');
+          labelBg.setAttribute('fill-opacity', '0.9');
+
+          const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          text.setAttribute('x', slot.x + 26);
+          text.setAttribute('y', slot.y + 16);
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('fill', '#FFFFFF');
+          text.setAttribute('font-family', '"Space Mono", monospace');
+          text.setAttribute('font-size', '11');
+          text.setAttribute('font-weight', '700');
+          text.textContent = slot.id;
+
+          g.addEventListener('mouseenter', () => {
+            hoverSlotId.textContent = 'SLOT ' + slot.id;
+            hoverSlotStatus.textContent = slot.label + ' · ' + slot.conf + ' conf';
+            hoverPill.classList.remove('hidden');
+          });
+          g.addEventListener('mouseleave', () => {
+            hoverPill.classList.add('hidden');
+          });
+          g.addEventListener('click', () => {
+            selectedSlotId = selectedSlotId === slot.id ? null : slot.id;
+            renderOverlay();
+            renderInspector();
+          });
+
+          g.appendChild(rect);
+          g.appendChild(labelBg);
+          g.appendChild(text);
+          svgEl.appendChild(g);
+        });
+      }
+
+      function renderInspector() {
+        const filtered = activeFilter === 'all' ? SLOTS : SLOTS.filter(s => s.status === activeFilter);
+        countEl.textContent = String(filtered.length);
+        listEl.innerHTML = '';
+
+        filtered.forEach(slot => {
+          const st = STATUS_STYLE[slot.status];
+          const isSelected = selectedSlotId === slot.id;
+
+          const card = document.createElement('div');
+          card.setAttribute('role', 'button');
+          card.setAttribute('tabindex', '0');
+          card.setAttribute('data-component-id', 'card-interactive-2');
+          card.setAttribute('data-component-type', 'card');
+          card.setAttribute('data-component-variant', 'interactive');
+          card.className = [
+            'flex items-center gap-gutter-sm p-gutter-sm rounded-md border transition-colors duration-state-change cursor-pointer',
+            isSelected
+              ? 'border-light-primary bg-light-surface-container-low'
+              : 'border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary hover:bg-light-surface-container-low'
+          ].join(' ');
+
+          const thumb = document.createElement('div');
+          thumb.className = 'w-16 h-12 rounded-sm shrink-0 border border-light-outline-variant bg-no-repeat';
+          thumb.style.backgroundImage = "url('https://lh3.googleusercontent.com/aida/ALJJyrAjWB_HBef1CUA9UXozrA3nZ99wMNje0IChCgN54fX5KlSFQDM6WXtkvnEvRxtMs5eh9c_-cR6nIErDUBRsvXPLVQ4M-B9lEYH4iVr4LGnt8lMw8AhjUR49xEtZTIa9ajBTluRarsY9qUU7X1M8J9omZNzAxNtFLf5KepIsahXQ84i1uzdGo0L2lZ85yU7oFbHx6uyW_hKmpR-pYzKn0fZbFaGpyajsiIWcLq6nAs10-5w7B7VT0Ili3AANUc2DFQ')";
+          thumb.style.backgroundPosition = slot.bgPos;
+          thumb.style.backgroundSize = slot.bgSize;
+
+          const info = document.createElement('div');
+          info.className = 'flex-1 min-w-0 flex flex-col gap-0.5';
+
+          const topRow = document.createElement('div');
+          topRow.className = 'flex items-center justify-between gap-gutter-xs';
+
+          const title = document.createElement('span');
+          title.setAttribute('data-design-text-token', 'mono-md');
+          title.className = 'font-mono text-mono-md font-bold text-light-on-surface tabular-nums';
+          title.textContent = 'SLOT ' + slot.id;
+
+          const badge = document.createElement('span');
+          badge.className = `inline-flex items-center gap-1 px-2 py-0.5 rounded-sm ${st.badgeBg} ${st.badgeText} font-label text-label-sm`;
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${st.dot}" aria-hidden="true"></span><span data-design-text-token="label-sm">${slot.label}</span>`;
+
+          topRow.appendChild(title);
+          topRow.appendChild(badge);
+
+          const meta = document.createElement('span');
+          meta.setAttribute('data-design-text-token', 'mono-sm');
+          meta.className = 'font-mono text-mono-sm text-light-on-surface-variant tabular-nums';
+          meta.textContent = `Class: ${slot.classVal} · Conf: ${slot.conf}`;
+
+          info.appendChild(topRow);
+          info.appendChild(meta);
+          card.appendChild(thumb);
+          card.appendChild(info);
+
+          card.addEventListener('click', () => {
+            selectedSlotId = selectedSlotId === slot.id ? null : slot.id;
+            renderOverlay();
+            renderInspector();
+          });
+          card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              card.click();
+            }
+          });
+
+          listEl.appendChild(card);
+        });
+      }
+
+      document.querySelectorAll('.view-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          viewMode = btn.getAttribute('data-view-mode');
+          document.querySelectorAll('.view-mode-btn').forEach(b => {
+            const active = b.getAttribute('data-view-mode') === viewMode;
+            b.className = active
+              ? 'view-mode-btn px-gutter-md py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change'
+              : 'view-mode-btn px-gutter-md py-1.5 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change';
+          });
+          renderOverlay();
+        });
+      });
+
+      document.querySelectorAll('.filter-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          activeFilter = chip.getAttribute('data-filter');
+          document.querySelectorAll('.filter-chip').forEach(c => {
+            const active = c.getAttribute('data-filter') === activeFilter;
+            c.setAttribute('aria-pressed', active ? 'true' : 'false');
+            c.className = active
+              ? 'filter-chip inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change'
+              : 'filter-chip inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-sm transition-colors duration-state-change hover:bg-light-surface-container-low';
+          });
+          renderInspector();
+        });
+      });
+
+      const uploadBtn = document.getElementById('upload-btn');
+      const uploadInput = document.getElementById('cctv-upload-input');
+      const stageImg = document.getElementById('stage-image');
+      const activeFilename = document.getElementById('active-filename');
+
+      uploadBtn.addEventListener('click', () => uploadInput.click());
+      uploadInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        activeFilename.textContent = file.name;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          stageImg.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('rerun-btn').addEventListener('click', () => {
+        viewMode = 'roi';
+        renderOverlay();
+        setTimeout(() => {
+          viewMode = 'composite';
+          document.querySelectorAll('.view-mode-btn').forEach(b => {
+            const active = b.getAttribute('data-view-mode') === 'composite';
+            b.className = active
+              ? 'view-mode-btn px-gutter-md py-1.5 rounded-sm bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change'
+              : 'view-mode-btn px-gutter-md py-1.5 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change';
+          });
+          renderOverlay();
+        }, 450);
+      });
+
+      renderOverlay();
+      renderInspector();
+    })();
+  </script>
+
+
+</body></html>

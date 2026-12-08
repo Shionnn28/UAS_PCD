@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@theme {
+  --color-slot-vacant: #15803D;
+  --color-on-slot-vacant: #FFFFFF;
+  --color-slot-vacant-container: #DCFCE7;
+  --color-on-slot-vacant-container: #14532D;
+
+  --color-slot-slight: #EAB308;
+  --color-on-slot-slight: #1B1C1A;
+  --color-slot-slight-container: #FEF9C3;
+  --color-on-slot-slight-container: #713F12;
+
+  --color-slot-mostly: #C2410C;
+  --color-on-slot-mostly: #FFFFFF;
+  --color-slot-mostly-container: #FFEDD5;
+  --color-on-slot-mostly-container: #7C2D12;
+
+  --color-slot-occupied: #DC2626;
+  --color-on-slot-occupied: #FFFFFF;
+  --color-slot-occupied-container: #FEE2E2;
+  --color-on-slot-occupied-container: #7F1D1D;
+
+  --color-light-primary: #00288E;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #1E40AF;
+  --color-light-on-primary-container: #FFFFFF;
+
+  --color-light-secondary: #A73A00;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #FD651E;
+  --color-light-on-secondary-container: #571A00;
+
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+
+  --color-light-background: #FBF9F6;
+  --color-light-on-background: #1B1C1A;
+  --color-light-surface: #FBF9F6;
+  --color-light-surface-dim: #DBDAD7;
+  --color-light-surface-bright: #FBF9F6;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F5F3F0;
+  --color-light-surface-container: #EFEEEB;
+  --color-light-surface-container-high: #EAE8E5;
+  --color-light-surface-container-highest: #E4E2DF;
+  --color-light-on-surface: #1B1C1A;
+  --color-light-surface-variant: #E1E1F2;
+  --color-light-on-surface-variant: #444653;
+  --color-light-outline: #757684;
+  --color-light-outline-variant: #C4C5D5;
+  --color-light-inverse-surface: #30312F;
+  --color-light-inverse-on-surface: #F2F0ED;
+  --color-light-inverse-primary: #B8C4FF;
+
+  --font-display: var(--font-space-grotesk), sans-serif;
+  --font-headline: var(--font-space-grotesk), sans-serif;
+  --font-title: var(--font-plus-jakarta), sans-serif;
+  --font-body: var(--font-plus-jakarta), sans-serif;
+  --font-label: var(--font-plus-jakarta), sans-serif;
+  --font-mono: var(--font-space-mono), monospace;
+}
+
+@layer base {
+  body {
+    background-color: #FBF9F6;
+    color: #1B1C1A;
+    font-family: var(--font-plus-jakarta), sans-serif;
+  }
+}
+
+.roi-poly {
+  transition: fill-opacity 120ms ease-out, stroke-width 120ms ease-out;
+  cursor: pointer;
+}
