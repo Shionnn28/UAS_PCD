@@ -115,7 +115,7 @@ export function WorkbenchHeader({
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-light-surface-container text-light-on-surface border border-light-outline-variant font-mono text-[11px] leading-[16px] whitespace-nowrap shrink-0 tabular-nums">
-              <span>2,500 val patches</span>
+              <span>45,000 PKLot patches</span>
             </span>
             <button
               type="button"

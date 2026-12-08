@@ -3,7 +3,17 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { motion } from 'motion/react';
-import { Crop, Cpu, Layers, RotateCcw, AlertCircle, ImageOff } from 'lucide-react';
+import {
+  Crop,
+  Cpu,
+  Layers,
+  RotateCcw,
+  AlertCircle,
+  ImageOff,
+  PenTool,
+  Trash2,
+  Grid2x2,
+} from 'lucide-react';
 import { WorkbenchHeader } from './WorkbenchHeader';
 import {
   DEFAULT_CCTV_FILENAME,
@@ -15,6 +25,15 @@ import {
 
 type ViewMode = 'composite' | 'roi' | 'original';
 type FilterMode = 'all' | 'vacant' | 'occupied';
+type InferenceMode = 'auto' | 'custom-rois' | 'single-patch';
+
+interface DrawnRoi {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 const STATUS_STYLE = {
   vacant: {
@@ -33,9 +52,85 @@ const STATUS_STYLE = {
   },
 } as const;
 
+const STARTER_GRID_ROIS: DrawnRoi[] = Array.from({ length: 12 }, (_, idx) => {
+  const row = Math.floor(idx / 6);
+  const col = idx % 6;
+  const rowLetter = row === 0 ? 'A' : 'B';
+  return {
+    id: `${rowLetter}-0${col + 1}`,
+    x: 110 + col * 130,
+    y: row === 0 ? 110 : 320,
+    w: 112,
+    h: row === 0 ? 110 : 145,
+  };
+});
+
+async function prepareImagePayload(file: File): Promise<{
+  dataUrl: string;
+  imageBase64: string;
+  mimeType: string;
+}> {
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') resolve(reader.result);
+      else reject(new Error('Failed to read image file.'));
+    };
+    reader.onerror = () => reject(new Error('Failed to read image file.'));
+    reader.readAsDataURL(file);
+  });
+
+  // Load into an HTMLImageElement to downscale huge camera images under Vercel's 4.5 MB body limit
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new window.Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Unsupported image format.'));
+    el.src = rawDataUrl;
+  });
+
+  const maxDim = 1600;
+  const needsResize = img.naturalWidth > maxDim || img.naturalHeight > maxDim || file.size > 1_800_000;
+
+  if (!needsResize) {
+    const commaIdx = rawDataUrl.indexOf(',');
+    return {
+      dataUrl: rawDataUrl,
+      imageBase64: commaIdx >= 0 ? rawDataUrl.slice(commaIdx + 1) : rawDataUrl,
+      mimeType: file.type || 'image/jpeg',
+    };
+  }
+
+  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+  const targetW = Math.max(1, Math.round(img.naturalWidth * scale));
+  const targetH = Math.max(1, Math.round(img.naturalHeight * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    const commaIdx = rawDataUrl.indexOf(',');
+    return {
+      dataUrl: rawDataUrl,
+      imageBase64: commaIdx >= 0 ? rawDataUrl.slice(commaIdx + 1) : rawDataUrl,
+      mimeType: file.type || 'image/jpeg',
+    };
+  }
+
+  ctx.drawImage(img, 0, 0, targetW, targetH);
+  const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.86);
+  const commaIdx = compressedDataUrl.indexOf(',');
+  return {
+    dataUrl: compressedDataUrl,
+    imageBase64: commaIdx >= 0 ? compressedDataUrl.slice(commaIdx + 1) : compressedDataUrl,
+    mimeType: 'image/jpeg',
+  };
+}
+
 export function ParkingWorkbench() {
   const [viewMode, setViewMode] = useState<ViewMode>('composite');
   const [activeFilter, setActiveFilter] = useState<FilterMode>('all');
+  const [inferenceMode, setInferenceMode] = useState<InferenceMode>('auto');
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [hoveredSlotId, setHoveredSlotId] = useState<string | null>(null);
 
@@ -45,7 +140,12 @@ export function ParkingWorkbench() {
   const [imageLoadError, setImageLoadError] = useState<boolean>(false);
 
   const [slots, setSlots] = useState<ParkingSlot[]>(DEFAULT_SLOTS);
+  const [manualRois, setManualRois] = useState<DrawnRoi[]>([]);
+  const [dragOrigin, setDragOrigin] = useState<{ x: number; y: number } | null>(null);
+  const [dragCurrent, setDragCurrent] = useState<{ x: number; y: number } | null>(null);
+
   const [latencyMs, setLatencyMs] = useState<number>(DEFAULT_LATENCY_MS);
+  const [engineLabel, setEngineLabel] = useState<string>('CAM-07 Calibrated Preset');
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [customPayload, setCustomPayload] = useState<{
@@ -55,6 +155,7 @@ export function ParkingWorkbench() {
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const stageContainerRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const hoveredSlot = useMemo(
@@ -86,8 +187,12 @@ export function ParkingWorkbench() {
     };
   }, [slots]);
 
-  const analyzeCustomImage = useCallback(
-    async (payload: { imageBase64: string; mimeType: string; filename: string }) => {
+  const runServerInference = useCallback(
+    async (
+      payload: { imageBase64: string; mimeType: string; filename: string },
+      modeToRun: InferenceMode,
+      roisToRun: DrawnRoi[]
+    ) => {
       setIsAnalyzing(true);
       setAnalysisError(null);
       setViewMode('roi');
@@ -97,24 +202,30 @@ export function ParkingWorkbench() {
         const res = await fetch('/api/analyze-parking', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            ...payload,
+            mode: modeToRun,
+            roiBoxes: modeToRun === 'custom-rois' ? roisToRun : undefined,
+          }),
         });
         const data = (await res.json()) as {
           error?: string;
+          engine?: string;
           slots?: ParkingSlot[];
           latencyMs?: number;
         };
 
         if (!res.ok || !data.slots) {
-          throw new Error(data.error || 'Failed to segment parking slots from uploaded image.');
+          throw new Error(data.error || 'Failed to classify parking slots.');
         }
 
         setSlots(data.slots);
-        setLatencyMs(data.latencyMs ?? 120);
+        setLatencyMs(data.latencyMs ?? 45);
+        setEngineLabel(data.engine || 'Auto-ROI Pipeline');
         setViewMode('composite');
       } catch (err) {
         setAnalysisError(
-          err instanceof Error ? err.message : 'Unable to run Auto-ROI analysis on this image.'
+          err instanceof Error ? err.message : 'Unable to run parking slot inference.'
         );
         setViewMode('original');
       } finally {
@@ -124,7 +235,7 @@ export function ParkingWorkbench() {
     []
   );
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
@@ -134,27 +245,66 @@ export function ParkingWorkbench() {
     setImageLoadError(false);
     setAnalysisError(null);
 
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const dataUrl = ev.target?.result;
-      if (typeof dataUrl !== 'string') return;
-      setImageSrc(dataUrl);
-
-      const commaIdx = dataUrl.indexOf(',');
-      const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
-      const mimeType = file.type || 'image/jpeg';
-      const payload = { imageBase64: base64, mimeType, filename: file.name };
+    try {
+      const prepared = await prepareImagePayload(file);
+      setImageSrc(prepared.dataUrl);
+      const payload = {
+        imageBase64: prepared.imageBase64,
+        mimeType: prepared.mimeType,
+        filename: file.name,
+      };
       setCustomPayload(payload);
-      void analyzeCustomImage(payload);
-    };
-    reader.readAsDataURL(file);
+
+      if (inferenceMode === 'custom-rois' && manualRois.length === 0) {
+        setViewMode('roi');
+        setSlots([]);
+        return;
+      }
+
+      void runServerInference(payload, inferenceMode, manualRois);
+    } catch (err) {
+      setAnalysisError(err instanceof Error ? err.message : 'Unable to load image file.');
+    }
   };
 
   const handleRunAutoRoi = () => {
     if (isAnalyzing) return;
 
     if (isCustomImage && customPayload) {
-      void analyzeCustomImage(customPayload);
+      void runServerInference(customPayload, inferenceMode, manualRois);
+      return;
+    }
+
+    if (inferenceMode === 'custom-rois' && manualRois.length > 0) {
+      // Allow testing drawn ROIs on the default CAM-07 image by fetching its bytes once
+      setIsAnalyzing(true);
+      fetch(DEFAULT_CCTV_IMAGE)
+        .then((r) => r.blob())
+        .then(
+          (blob) =>
+            new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () =>
+                typeof reader.result === 'string'
+                  ? resolve(reader.result)
+                  : reject(new Error('Failed to encode CAM-07 frame.'));
+              reader.onerror = () => reject(new Error('Failed to encode CAM-07 frame.'));
+              reader.readAsDataURL(blob);
+            })
+        )
+        .then((dataUrl) => {
+          const commaIdx = dataUrl.indexOf(',');
+          const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+          return runServerInference(
+            { imageBase64: base64, mimeType: 'image/jpeg', filename: DEFAULT_CCTV_FILENAME },
+            'custom-rois',
+            manualRois
+          );
+        })
+        .catch((err) => {
+          setAnalysisError(err instanceof Error ? err.message : 'Failed to run manual ROI inference.');
+          setIsAnalyzing(false);
+        });
       return;
     }
 
@@ -163,6 +313,9 @@ export function ParkingWorkbench() {
     setAnalysisError(null);
     setViewMode('roi');
     setTimeout(() => {
+      setSlots(DEFAULT_SLOTS);
+      setLatencyMs(DEFAULT_LATENCY_MS);
+      setEngineLabel('CAM-07 Calibrated Preset');
       setViewMode('composite');
       setIsAnalyzing(false);
     }, 450);
@@ -174,11 +327,14 @@ export function ParkingWorkbench() {
     setIsCustomImage(false);
     setCustomPayload(null);
     setSlots(DEFAULT_SLOTS);
+    setManualRois([]);
     setLatencyMs(DEFAULT_LATENCY_MS);
+    setEngineLabel('CAM-07 Calibrated Preset');
     setSelectedSlotId(null);
     setHoveredSlotId(null);
     setAnalysisError(null);
     setImageLoadError(false);
+    setInferenceMode('auto');
     setViewMode('composite');
     setActiveFilter('all');
   };
@@ -193,6 +349,78 @@ export function ParkingWorkbench() {
       }
     }
   };
+
+  const getNormalizedPoint = (clientX: number, clientY: number) => {
+    const el = stageContainerRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const x = Math.max(0, Math.min(1000, ((clientX - rect.left) / rect.width) * 1000));
+    const y = Math.max(0, Math.min(562.5, ((clientY - rect.top) / rect.height) * 562.5));
+    return { x, y };
+  };
+
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (inferenceMode !== 'custom-rois' || isAnalyzing) return;
+    const pt = getNormalizedPoint(e.clientX, e.clientY);
+    if (!pt) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragOrigin(pt);
+    setDragCurrent(pt);
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragOrigin) return;
+    const pt = getNormalizedPoint(e.clientX, e.clientY);
+    if (pt) setDragCurrent(pt);
+  };
+
+  const handleStagePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragOrigin || !dragCurrent) {
+      setDragOrigin(null);
+      setDragCurrent(null);
+      return;
+    }
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    const x = Math.round(Math.min(dragOrigin.x, dragCurrent.x));
+    const y = Math.round(Math.min(dragOrigin.y, dragCurrent.y));
+    const w = Math.round(Math.abs(dragCurrent.x - dragOrigin.x));
+    const h = Math.round(Math.abs(dragCurrent.y - dragOrigin.y));
+
+    setDragOrigin(null);
+    setDragCurrent(null);
+
+    if (w >= 18 && h >= 18) {
+      setManualRois((prev) => {
+        if (prev.length >= 60) return prev;
+        const nextId = `R-${String(prev.length + 1).padStart(2, '0')}`;
+        return [...prev, { id: nextId, x, y, w, h }];
+      });
+    }
+  };
+
+  const switchToMode = (nextMode: InferenceMode) => {
+    setInferenceMode(nextMode);
+    setAnalysisError(null);
+    if (nextMode === 'custom-rois') {
+      setViewMode('roi');
+    } else if (nextMode === 'single-patch' && customPayload) {
+      void runServerInference(customPayload, 'single-patch', []);
+    }
+  };
+
+  const draftRect =
+    dragOrigin && dragCurrent
+      ? {
+          x: Math.min(dragOrigin.x, dragCurrent.x),
+          y: Math.min(dragOrigin.y, dragCurrent.y),
+          w: Math.abs(dragCurrent.x - dragOrigin.x),
+          h: Math.abs(dragCurrent.y - dragOrigin.y),
+        }
+      : null;
 
   return (
     <div className="min-h-screen flex flex-col bg-light-surface">
@@ -220,64 +448,131 @@ export function ParkingWorkbench() {
           aria-label="Parking lot detection stage"
         >
           {/* Stage Controls Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-light-surface-container-lowest border border-light-outline-variant rounded-xl px-4 py-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <div
-                className="inline-flex items-center gap-1 bg-light-surface-container p-1 rounded-lg"
-                role="group"
-                aria-label="Visualization mode"
-              >
-                {(
-                  [
-                    { id: 'composite', label: 'Binary Composite' },
-                    { id: 'roi', label: 'Auto-ROI Boxes' },
-                    { id: 'original', label: 'Original CCTV' },
-                  ] as const
-                ).map((mode) => {
-                  const active = viewMode === mode.id;
-                  return (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      onClick={() => setViewMode(mode.id)}
-                      className={`px-3.5 py-1.5 rounded text-[12px] leading-[16px] font-medium whitespace-nowrap shrink-0 transition-colors duration-120 cursor-pointer ${
-                        active
-                          ? 'bg-light-primary text-light-on-primary'
-                          : 'text-light-on-surface-variant hover:text-light-on-surface'
-                      }`}
-                    >
-                      {mode.label}
-                    </button>
-                  );
-                })}
+          <div className="flex flex-col gap-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded-xl px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className="inline-flex items-center gap-1 bg-light-surface-container p-1 rounded-lg"
+                  role="group"
+                  aria-label="Visualization mode"
+                >
+                  {(
+                    [
+                      { id: 'composite', label: 'Binary Composite' },
+                      { id: 'roi', label: 'Auto-ROI Boxes' },
+                      { id: 'original', label: 'Original CCTV' },
+                    ] as const
+                  ).map((mode) => {
+                    const active = viewMode === mode.id;
+                    return (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => setViewMode(mode.id)}
+                        className={`px-3.5 py-1.5 rounded text-[12px] leading-[16px] font-medium whitespace-nowrap shrink-0 transition-colors duration-120 cursor-pointer ${
+                          active
+                            ? 'bg-light-primary text-light-on-primary'
+                            : 'text-light-on-surface-variant hover:text-light-on-surface'
+                        }`}
+                      >
+                        {mode.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {isCustomImage && (
+                  <button
+                    type="button"
+                    onClick={handleResetDefault}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low text-[12px] leading-[16px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Reset CAM-07</span>
+                  </button>
+                )}
               </div>
 
-              {isCustomImage && (
-                <button
-                  type="button"
-                  onClick={handleResetDefault}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low text-[12px] leading-[16px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Reset CAM-07</span>
-                </button>
-              )}
+              {/* Binary Color Legend */}
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-slot-vacant shrink-0" aria-hidden="true" />
+                  <span className="text-[12px] leading-[16px] font-medium text-light-on-surface whitespace-nowrap">
+                    Vacant (0)
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-slot-occupied shrink-0" aria-hidden="true" />
+                  <span className="text-[12px] leading-[16px] font-medium text-light-on-surface whitespace-nowrap">
+                    Occupied (1)
+                  </span>
+                </div>
+              </div>
             </div>
 
-            {/* Binary Color Legend */}
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-slot-vacant shrink-0" aria-hidden="true" />
-                <span className="text-[12px] leading-[16px] font-medium text-light-on-surface whitespace-nowrap">
-                  Vacant (0)
+            {/* Inference Pipeline Mode Bar (Supports Kaggle SVM without Gemini Key) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant/60">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-medium text-light-on-surface-variant uppercase tracking-wide">
+                  Inference Pipeline:
                 </span>
+                <div
+                  className="inline-flex items-center gap-1 bg-light-surface-container p-0.5 rounded-lg"
+                  role="group"
+                  aria-label="Inference mode"
+                >
+                  {(
+                    [
+                      { id: 'auto', label: 'Auto-ROI' },
+                      { id: 'custom-rois', label: 'Manual ROI (Kaggle SVM)' },
+                      { id: 'single-patch', label: 'Single Patch (Kaggle SVM)' },
+                    ] as const
+                  ).map((item) => {
+                    const active = inferenceMode === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => switchToMode(item.id)}
+                        className={`px-2.5 py-1 rounded text-[11px] leading-[16px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-light-surface-container-lowest text-light-primary border border-light-outline-variant shadow-xs'
+                            : 'text-light-on-surface-variant hover:text-light-on-surface'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-slot-occupied shrink-0" aria-hidden="true" />
-                <span className="text-[12px] leading-[16px] font-medium text-light-on-surface whitespace-nowrap">
-                  Occupied (1)
-                </span>
-              </div>
+
+              {inferenceMode === 'custom-rois' && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-light-primary font-medium mr-1">
+                    <PenTool className="w-3 h-3" aria-hidden="true" />
+                    <span>Drag on frame ({manualRois.length} ROIs)</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setManualRois(STARTER_GRID_ROIS)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded border border-light-outline-variant bg-light-surface-container-lowest text-[11px] font-medium text-light-on-surface hover:bg-light-surface-container-low cursor-pointer"
+                  >
+                    <Grid2x2 className="w-3 h-3" aria-hidden="true" />
+                    <span>2×6 Grid</span>
+                  </button>
+                  {manualRois.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setManualRois([])}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-light-outline-variant bg-light-surface-container-lowest text-[11px] font-medium text-light-on-surface-variant hover:text-light-error cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" aria-hidden="true" />
+                      <span>Clear</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -291,14 +586,32 @@ export function ParkingWorkbench() {
                 <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{analysisError}</span>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {customPayload && (
                   <button
                     type="button"
-                    onClick={() => void analyzeCustomImage(customPayload)}
+                    onClick={() => void runServerInference(customPayload, inferenceMode, manualRois)}
                     className="px-3 py-1 rounded bg-light-error text-light-on-error text-[12px] font-medium whitespace-nowrap cursor-pointer"
                   >
-                    Retry Auto-ROI
+                    Retry
+                  </button>
+                )}
+                {inferenceMode !== 'custom-rois' && (
+                  <button
+                    type="button"
+                    onClick={() => switchToMode('custom-rois')}
+                    className="px-3 py-1 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant text-[12px] font-medium whitespace-nowrap cursor-pointer"
+                  >
+                    Draw Manual ROIs
+                  </button>
+                )}
+                {inferenceMode !== 'single-patch' && (
+                  <button
+                    type="button"
+                    onClick={() => switchToMode('single-patch')}
+                    className="px-3 py-1 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant text-[12px] font-medium whitespace-nowrap cursor-pointer"
+                  >
+                    Single Bay Patch
                   </button>
                 )}
                 <button
@@ -314,7 +627,15 @@ export function ParkingWorkbench() {
 
           {/* Composited Parking Lot Image Canvas */}
           <article className="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-2 shadow-sm">
-            <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-light-surface-container">
+            <div
+              ref={stageContainerRef}
+              onPointerDown={handleStagePointerDown}
+              onPointerMove={handleStagePointerMove}
+              onPointerUp={handleStagePointerUp}
+              className={`relative w-full aspect-video rounded-lg overflow-hidden bg-light-surface-container select-none ${
+                inferenceMode === 'custom-rois' ? 'cursor-crosshair touch-none' : ''
+              }`}
+            >
               {!imageLoadError ? (
                 <Image
                   src={imageSrc}
@@ -324,7 +645,7 @@ export function ParkingWorkbench() {
                   priority
                   referrerPolicy="no-referrer"
                   onError={() => setImageLoadError(true)}
-                  className="object-cover block"
+                  className="object-cover block pointer-events-none"
                 />
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-light-on-surface-variant p-6 text-center">
@@ -356,7 +677,11 @@ export function ParkingWorkbench() {
                         onMouseLeave={() =>
                           setHoveredSlotId((curr) => (curr === slot.id ? null : curr))
                         }
-                        onClick={() => toggleSlotSelection(slot.id, true)}
+                        onClick={() => {
+                          if (inferenceMode !== 'custom-rois') {
+                            toggleSlotSelection(slot.id, true);
+                          }
+                        }}
                       >
                         <rect
                           x={slot.x}
@@ -384,7 +709,7 @@ export function ParkingWorkbench() {
                         <rect
                           x={slot.x + 4}
                           y={slot.y + 4}
-                          width={44}
+                          width={Math.max(44, slot.id.length * 8 + 10)}
                           height={18}
                           rx={3}
                           fill={isComposite ? st.stroke : '#1B1C1A'}
@@ -392,7 +717,7 @@ export function ParkingWorkbench() {
                           className="pointer-events-none"
                         />
                         <text
-                          x={slot.x + 26}
+                          x={slot.x + Math.max(26, (slot.id.length * 8 + 10) / 2 + 4)}
                           y={slot.y + 16}
                           textAnchor="middle"
                           fill="#FFFFFF"
@@ -406,6 +731,61 @@ export function ParkingWorkbench() {
                       </g>
                     );
                   })}
+
+                  {/* User-drawn manual ROI boxes (shown when in custom-rois mode) */}
+                  {inferenceMode === 'custom-rois' &&
+                    manualRois.map((roi) => (
+                      <g key={`manual-${roi.id}`} className="pointer-events-none">
+                        <rect
+                          x={roi.x}
+                          y={roi.y}
+                          width={roi.w}
+                          height={roi.h}
+                          rx={3}
+                          fill="#00288E"
+                          fillOpacity={0.14}
+                          stroke="#FFFFFF"
+                          strokeWidth={2}
+                          strokeDasharray="5 3"
+                        />
+                        <rect
+                          x={roi.x + 3}
+                          y={roi.y + 3}
+                          width={38}
+                          height={16}
+                          rx={3}
+                          fill="#00288E"
+                          fillOpacity={0.9}
+                        />
+                        <text
+                          x={roi.x + 22}
+                          y={roi.y + 14}
+                          textAnchor="middle"
+                          fill="#FFFFFF"
+                          fontFamily="var(--font-space-mono), monospace"
+                          fontSize={10}
+                          fontWeight={700}
+                        >
+                          {roi.id}
+                        </text>
+                      </g>
+                    ))}
+
+                  {draftRect && (
+                    <rect
+                      x={draftRect.x}
+                      y={draftRect.y}
+                      width={draftRect.w}
+                      height={draftRect.h}
+                      rx={3}
+                      fill="#00288E"
+                      fillOpacity={0.22}
+                      stroke="#FFFFFF"
+                      strokeWidth={2.5}
+                      strokeDasharray="4 4"
+                      className="pointer-events-none"
+                    />
+                  )}
                 </svg>
               )}
 
@@ -419,7 +799,9 @@ export function ParkingWorkbench() {
                     className="h-1 w-full bg-light-primary shadow-[0_0_16px_rgba(0,40,142,0.8)]"
                   />
                   <div className="m-4 self-start bg-light-inverse-surface text-light-inverse-on-surface px-3 py-1.5 rounded-lg font-mono text-[12px] shadow-md">
-                    Running Auto-ROI segmentation &amp; binary classification...
+                    {inferenceMode === 'auto'
+                      ? 'Running Auto-ROI segmentation & binary classification...'
+                      : 'Extracting 796 PCD features & classifying with Kaggle SVM...'}
                   </div>
                 </div>
               )}
@@ -443,7 +825,7 @@ export function ParkingWorkbench() {
             <article className="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-4">
               <div className="flex items-center justify-between mb-1">
                 <span className="text-[12px] leading-[16px] font-medium text-light-on-surface-variant">
-                  Step 1 · Auto-ROI
+                  Step 1 · ROI Extraction
                 </span>
                 <Crop className="w-4 h-4 text-light-primary" aria-hidden="true" />
               </div>
@@ -451,7 +833,11 @@ export function ParkingWorkbench() {
                 {slots.length} Slots Cropped
               </p>
               <p className="text-[12px] leading-[18px] text-light-on-surface-variant">
-                Segmented without manual boxes
+                {inferenceMode === 'auto'
+                  ? 'Segmented without manual boxes'
+                  : inferenceMode === 'custom-rois'
+                    ? 'User-drawn ROI crop boxes'
+                    : 'Single cropped 64×128 patch'}
               </p>
             </article>
 
@@ -465,8 +851,8 @@ export function ParkingWorkbench() {
               <p className="font-headline text-[20px] leading-[26px] font-semibold text-light-on-surface tabular-nums">
                 {latencyMs} ms / frame
               </p>
-              <p className="text-[12px] leading-[18px] text-light-on-surface-variant tabular-nums">
-                Mean confidence {meanConfidence}%
+              <p className="text-[12px] leading-[18px] text-light-on-surface-variant truncate tabular-nums">
+                {engineLabel} · {meanConfidence}%
               </p>
             </article>
 
@@ -605,7 +991,9 @@ export function ParkingWorkbench() {
             <div className="flex flex-col gap-2 max-h-96 overflow-y-auto pr-1">
               {filteredSlots.length === 0 ? (
                 <div className="py-8 text-center text-[13px] text-light-on-surface-variant">
-                  No parking slots match the selected filter.
+                  {inferenceMode === 'custom-rois' && manualRois.length === 0
+                    ? 'Drag on the image to draw parking bay ROIs (or click 2×6 Grid), then click Run Auto-ROI.'
+                    : 'No parking slots match the selected filter.'}
                 </div>
               ) : (
                 filteredSlots.map((slot) => {
