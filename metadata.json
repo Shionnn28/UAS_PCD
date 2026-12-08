@@ -1,6 +1,6 @@
 {
   "name": "ParkSight Lab",
-  "description": "Automatic high-angle CCTV ROI segmentation and binary parking slot occupancy classifier workbench.",
+  "description": "Pure PCD (OpenCV + scikit-image) 796-feature extraction and RBF SVM parking slot occupancy classifier workbench.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

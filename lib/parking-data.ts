@@ -1,5 +1,30 @@
 export type SlotStatus = 'vacant' | 'occupied';
 
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+export interface PcdVisualStages {
+  original: string;
+  clahe: string;
+  canny: string;
+  morph: string;
+}
+
+export interface PcdGlobalFeatures {
+  edgeDensity: number;
+  morphRatio: number;
+  cornerDensity: number;
+  entropyMean: number;
+  satMean: number;
+}
+
+export interface PcdInspection {
+  stages: PcdVisualStages;
+  features: PcdGlobalFeatures;
+}
+
 export interface ParkingSlot {
   id: string;
   status: SlotStatus;
@@ -11,37 +36,21 @@ export interface ParkingSlot {
   y: number;
   w: number;
   h: number;
-  bgPos?: string;
-  bgSize?: string;
+  contour?: Point2D[];
+  groundTruth?: 0 | 1 | null;
+  isCorrect?: boolean | null;
+  inspection?: PcdInspection;
 }
 
-export const DEFAULT_CCTV_FILENAME = 'cam_07_daylight.jpg';
-
-export const DEFAULT_CCTV_IMAGE = '/images/cam_07_daylight.jpg';
-
-export const DEFAULT_LATENCY_MS = 42;
-
-// Calibrated to the 1000 x 562.5 coordinate space of /images/cam_07_daylight.jpg
-export const DEFAULT_SLOTS: ParkingSlot[] = [
-  // Open bays (Vacant = 0)
-  { id: 'A-03', status: 'vacant', classVal: 0, label: 'Vacant (0)', confNum: 99.4, conf: '99.4%', x: 392, y: 120, w: 78, h: 72 },
-  { id: 'A-04', status: 'vacant', classVal: 0, label: 'Vacant (0)', confNum: 98.9, conf: '98.9%', x: 472, y: 120, w: 82, h: 72 },
-  { id: 'A-07', status: 'vacant', classVal: 0, label: 'Vacant (0)', confNum: 99.1, conf: '99.1%', x: 724, y: 122, w: 80, h: 70 },
-  { id: 'A-08', status: 'vacant', classVal: 0, label: 'Vacant (0)', confNum: 97.6, conf: '97.6%', x: 804, y: 124, w: 76, h: 68 },
-  { id: 'B-02', status: 'vacant', classVal: 0, label: 'Vacant (0)', confNum: 99.5, conf: '99.5%', x: 184, y: 320, w: 122, h: 204 },
-  { id: 'B-07', status: 'vacant', classVal: 0, label: 'Vacant (0)', confNum: 98.7, conf: '98.7%', x: 874, y: 318, w: 118, h: 192 },
-
-  // Occupied bays (Occupied = 1)
-  { id: 'A-01', status: 'occupied', classVal: 1, label: 'Occupied (1)', confNum: 98.4, conf: '98.4%', x: 230, y: 96, w: 82, h: 92 },
-  { id: 'A-02', status: 'occupied', classVal: 1, label: 'Occupied (1)', confNum: 99.2, conf: '99.2%', x: 312, y: 94, w: 80, h: 94 },
-  { id: 'A-05', status: 'occupied', classVal: 1, label: 'Occupied (1)', confNum: 97.9, conf: '97.9%', x: 556, y: 98, w: 82, h: 90 },
-  { id: 'A-06', status: 'occupied', classVal: 1, label: 'Occupied (1)', confNum: 98.8, conf: '98.8%', x: 636, y: 94, w: 88, h: 96 },
-  { id: 'B-01', status: 'occupied', classVal: 1, label: 'Occupied (1)', confNum: 99.3, conf: '99.3%', x: 56, y: 292, w: 148, h: 215 },
-  { id: 'B-03', status: 'occupied', classVal: 1, label: 'Occupied (1)', confNum: 99.6, conf: '99.6%', x: 304, y: 296, w: 136, h: 215 },
-  { id: 'B-04', status: 'occupied', classVal: 1, label: 'Occupied (1)', confNum: 99.1, conf: '99.1%', x: 454, y: 316, w: 132, h: 196 },
-  { id: 'B-05', status: 'occupied', classVal: 1, label: 'Occupied (1)', confNum: 98.5, conf: '98.5%', x: 598, y: 318, w: 142, h: 196 },
-  { id: 'B-06', status: 'occupied', classVal: 1, label: 'Occupied (1)', confNum: 97.8, conf: '97.8%', x: 726, y: 308, w: 158, h: 204 },
-];
+export interface FrameSummary {
+  totalSlots: number;
+  vacantCount: number;
+  occupiedCount: number;
+  groundTruthCount: number;
+  correctCount: number;
+  mismatchCount: number;
+  accuracyPct: number | null;
+}
 
 export interface PklotScenarioResult {
   id: 'ufpr04' | 'ufpr05' | 'puc' | 'cross-ufpr05' | 'cross-puc';
